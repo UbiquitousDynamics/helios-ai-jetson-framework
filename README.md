@@ -42,19 +42,9 @@ to a person. If anything is missing, unclear, expired, or changed, nothing is se
 
 The design rests on one rule: **the model can propose an action, but it can never authorize one.**
 
-```mermaid
-flowchart TD
-    A["Voice request"] --> B["Language model proposes one action"]
-    B --> C{"Local policy: exact tool, device and limits allowed?"}
-    C -- No --> X["Blocked: nothing is sent"]
-    C -- Yes --> D["Helios states the exact action and asks for consent"]
-    D --> E{"Fresh, exact 'confirm' from a person?"}
-    E -- "No, unclear, late or interrupted" --> X
-    E -- Yes --> F{"Policy, expiry and cancellation checked again"}
-    F -- Fail --> X
-    F -- Pass --> G["Reservation saved to disk, then sent once"]
-    G --> H["Result: success, failed or unknown. Never retried automatically"]
-```
+<p align="center">
+  <img src="pictures/safety-gate-flow.svg" width="100%" alt="Safety gate flow: a voice request becomes a proposed action, which must pass local policy, human consent and a final check before it is sent once. If any step fails, nothing is sent.">
+</p>
 
 ### How it protects people
 
