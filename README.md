@@ -337,6 +337,11 @@ Helios AI was developed with [Onda Solare](https://ondasolare.com/), the Italian
 team, and installed on **Emilia 5.9** in connection with the team's participation in the 2025
 Bridgestone World Solar Challenge in Australia.
 
+Part of this work was carried out in collaboration with the
+[University of Bologna](https://www.unibo.it/), through the internship of a Computer Engineering
+student who contributed to Helios AI. The university has supported the Onda Solare project
+since 2013.
+
 <p align="center">
   <img src="pictures/emilia5.9.bmp" alt="Onda Solare's Emilia 5.9 solar vehicle" width="900">
 </p>
