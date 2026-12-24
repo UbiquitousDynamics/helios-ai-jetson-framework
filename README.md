@@ -30,6 +30,113 @@ device by default**. Remote inference is opt-in, gated, and fails closed.
 > deployment. It does not implement vehicle control, telemetry, navigation, battery
 > management, or GPIO integration.
 
+## Safety gate: stopping an action before it happens
+
+> **The problem.** A smart speaker mishears a sentence, hears its own voice, or a language
+> model picks the wrong device. The command goes out immediately, and saying "stop" afterwards
+> does not undo it.
+
+Helios includes a **safety gate** for voice-triggered smart-home actions. It sits between the
+language model and the device, stops every write **before it is sent**, and hands the decision
+to a person. If anything is missing, unclear, expired, or changed, nothing is sent.
+
+The design rests on one rule: **the model can propose an action, but it can never authorize one.**
+
+```mermaid
+flowchart TD
+    A["Voice request"] --> B["Language model proposes one action"]
+    B --> C{"Local policy: exact tool, device and limits allowed?"}
+    C -- No --> X["Blocked: nothing is sent"]
+    C -- Yes --> D["Helios states the exact action and asks for consent"]
+    D --> E{"Fresh, exact 'confirm' from a person?"}
+    E -- "No, unclear, late or interrupted" --> X
+    E -- Yes --> F{"Policy, expiry and cancellation checked again"}
+    F -- Fail --> X
+    F -- Pass --> G["Reservation saved to disk, then sent once"]
+    G --> H["Result: success, failed or unknown. Never retried automatically"]
+```
+
+### How it protects people
+
+| Safeguard | What it does | Code |
+| --- | --- | --- |
+| **Deny by default** | Automation is off unless configured. Only explicitly listed tools and devices pass; wildcards are rejected | [`settings.py`](automation/settings.py), [`policy.py`](automation/policy.py) |
+| **Hard boundaries** | Locks, alarm panels, scripts and automations are refused as targets, even if listed by mistake. Writes are limited to one named light or scene, with bounded numeric values | [`policy.py`](automation/policy.py) |
+| **Untrusted model output** | Proposals must match a strict schema and are checked again by local rules. Unexpected arguments, such as an injected `"ignore policy"` instruction, are refused | [`planner.py`](automation/planner.py) |
+| **Human handoff** | Every write needs a spoken `confirm` / `confermo`. It must be a new utterance, started after the question ended, and is tied to that exact action and session | [`voice.py`](automation/voice.py) |
+| **Short-lived consent** | A proposal expires after 30 seconds by default. Any reply other than the exact confirmation cancels it | [`contracts.py`](automation/contracts.py) |
+| **Human override** | Local controls such as "stop", or interrupting the assistant, cancel a pending action until the moment of dispatch | [`assistant.py`](assistant.py), [`executor.py`](automation/executor.py) |
+| **No blind retries** | The action is recorded on disk before it is sent. After a lost response or a crash, the outcome stays "unknown" and the same action is not sent again | [`executor.py`](automation/executor.py) |
+| **Private audit trail** | Safety decisions can be recorded as events with hashed identifiers, without transcripts or device names | [`audit.py`](automation/audit.py) |
+
+### Example
+
+```text
+Person:  "Emilia, home control, turn on the office light"
+Helios:  "Do you want to turn on the office light? Say confirm to authorize."
+
+Person:  "confirm"        → checked again, then sent once
+Person:  "no" / "maybe"   → cancelled, nothing is sent
+Person:  (interrupts)     → cancelled, nothing is sent
+```
+
+This illustrates the implemented flow, which is currently exercised with simulated devices.
+
+### Tested failure scenarios
+
+| Scenario | Verified behaviour | Test |
+| --- | --- | --- |
+| Valid, exact confirmation | Sent exactly once | [`test_exact_pending_confirmation_dispatches_once`](tests/test_automation_voice.py) |
+| "No", ambiguous, partial, stale or echoed reply | Nothing is sent | [`test_negative_ambiguous_partial_stale_and_echo_cannot_confirm`](tests/test_automation_voice.py) |
+| Consent expired, session changed, or person interrupts | Nothing is sent | [`test_expiry_session_change_and_barge_cancel_block_dispatch`](tests/test_automation_voice.py) |
+| Voice confirmation not calibrated for the device | Write is refused | [`test_uncalibrated_confirmation_blocks_voice_writes`](tests/test_automation_voice.py) |
+| Lock targeted, unknown device, out-of-range value, injected argument | Refused by local policy | [`test_denials_and_injection`](tests/test_automation_policy.py) |
+| Missing confirmation, changed tool catalog, expiry or cancellation | Zero calls to the device | [`test_denial_confirmation_expiry_catalog_and_cancel_have_zero_calls`](tests/test_automation_executor.py) |
+| Response lost, or crash after reservation | Outcome "unknown", no second send | [`test_lost_ack_and_crash_pending_are_unknown_not_replayed`](tests/test_automation_executor.py) |
+| Full flow with a simulated device, including a restart | Device changes once; the outcome survives the restart | [`test_confirmed_fake_device_action_and_response_loss_are_not_replayed`](tests/test_automation_end_to_end.py) |
+
+### Reproduce the results
+
+No microphone, speaker, model, account or smart-home device is needed:
+
+```bash
+git clone https://github.com/UbiquitousDynamics/helios-ai-jetson-framework.git
+cd helios-ai-jetson-framework
+
+python -m venv venv && source venv/bin/activate
+pip install -r requirements-dev.txt
+
+# every safety-gate test
+python -m pytest -v tests/test_automation*.py
+
+# only the full flow: proposal, consent, dispatch, lost response, restart
+python -m pytest -v tests/test_automation_end_to_end.py
+```
+
+Expected result for the first command: **148 passed, 2 skipped**. The two skipped tests need a
+real Home Assistant server and must be enabled explicitly.
+
+### What is implemented, tested, and still open
+
+| Status | Item |
+| --- | --- |
+| **Implemented and tested with simulated devices** | Policy, proposal checks, consent flow, cancellation, dispatch and replay protection |
+| **Active in the app (opt-in)** | Read-only requests: date, time and the state of selected lights |
+| **Not active in the app** | Voice-triggered writes. They stay off until voice confirmation is verified on real hardware |
+| **Not yet verified** | Echo rejection and confirmation accuracy on a physical smart speaker |
+
+Known limits of the safety gate:
+
+- Scenes are checked by name, not by content. A scene could include a sensitive device, so
+  operators should list only scenes they have reviewed. Confirmation is still required.
+- "Success" means that the service reported success, not that the physical state was verified.
+- Cancellation works until dispatch. It cannot undo an action that has already been sent.
+- The gate covers smart-home actions only. It does not control vehicles or moving robots.
+
+**Learn more:** [policy](docs/MCP_POLICY.md) · [voice consent](docs/MCP_VOICE.md) ·
+[dispatch and replay protection](docs/MCP_EXECUTION.md) · [validation](docs/MCP_VALIDATION.md) ·
+[design decision](docs/adr/0001-local-mcp-boundary.md)
+
 ## Why it is different
 
 Remote inference is not an on/off switch. Before a transcript can leave the device, the runtime
