@@ -338,8 +338,7 @@ team, and installed on **Emilia 5.9** in connection with the team's participatio
 Bridgestone World Solar Challenge in Australia.
 
 Part of this work was carried out in collaboration with the
-[University of Bologna](https://www.unibo.it/), through the internship of a Computer Engineering
-student who contributed to Helios AI. The university has supported the Onda Solare project
+[University of Bologna](https://www.unibo.it/), which has supported the Onda Solare project
 since 2013.
 
 <p align="center">
