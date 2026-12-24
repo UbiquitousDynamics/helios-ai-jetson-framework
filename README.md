@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/python-3.10%20%E2%80%93%203.12-blue" alt="Python 3.10-3.12">
   <img src="https://img.shields.io/badge/platform-NVIDIA%20Jetson%20%7C%20Linux-76B900" alt="Platform">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-2098%20passing-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-2338%20passing-brightgreen" alt="Tests">
   <img src="https://img.shields.io/badge/status-developer%20framework-orange" alt="Status">
 </p>
 
@@ -333,7 +333,7 @@ These are current, deliberate, and documented rather than hidden.
 
 ## Project background
 
-Helios AI was developed with [Onda Solare](https://device.example.com/), the Italian solar-vehicle
+Helios AI was developed with [Onda Solare](https://ondasolare.com/), the Italian solar-vehicle
 team, and installed on **Emilia 5.9** in connection with the team's participation in the 2025
 Bridgestone World Solar Challenge in Australia.
 
